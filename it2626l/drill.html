@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IT2626L command drill</title>
+  <link rel="stylesheet" href="../theme.css" />
+</head>
+<body>
+  <div class="wrap">
+    <a class="exit" href="index.html">IT2626L parts</a>
+    <h1 id="title">IT2626L</h1>
+    <p class="sub" id="sub"></p>
+    <div class="bar"><i id="prog"></i></div>
+    <div class="meta">
+      <span id="count"></span>
+      <span id="scoreline"></span>
+    </div>
+    <div class="card" id="panel"></div>
+  </div>
+  <script src="bank.js"></script>
+  <script>
+    const { PARTS, accepted } = window.IT2626L;
+    const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+    const params = new URLSearchParams(location.search);
+    const partId = params.get("part");
+    const partIndex = PARTS.findIndex((part) => part.id === partId);
+    const full = partId === "all";
+    if (!full && partIndex < 0) location.replace("index.html");
+
+    const part = !full && partIndex < 0 ? null : full
+      ? { id: "all", title: "Full run", blurb: "Every line, in exam order.", lines: PARTS.flatMap((p) => p.lines) }
+      : PARTS[partIndex];
+    const nextPart = part && !full && partIndex < PARTS.length - 1 ? PARTS[partIndex + 1] : null;
+
+    if (part) {
+    document.getElementById("title").textContent = part.title;
+    document.getElementById("sub").textContent = part.blurb;
+    document.title = part.title + " · IT2626L";
+
+    const panel = document.getElementById("panel");
+    const prog = document.getElementById("prog");
+    const count = document.getElementById("count");
+    const scoreline = document.getElementById("scoreline");
+
+    let deck = [];
+    let i = 0;
+    let correct = 0;
+    let locked = false;
+    let missed = [];
+
+    function start(lines) {
+      deck = lines.map((line) => ({ ...line }));
+      i = 0;
+      correct = 0;
+      missed = [];
+      locked = false;
+      render();
+    }
+
+    function render() {
+      if (i >= deck.length) return results();
+      const line = deck[i];
+      prog.style.width = ((i / deck.length) * 100) + "%";
+      count.textContent = "Line " + (i + 1) + " of " + deck.length;
+      scoreline.textContent = "Score " + correct;
+      locked = false;
+      panel.innerHTML = `<p class="q"><code class="k">${esc(line.prompt)}</code></p>
+        <p class="hint">${esc(line.cue)}</p>
+        <label class="hint" for="cmd">Type the line</label>
+        <input id="cmd" class="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" />
+        <div class="actions"><button class="btn" id="check" type="button">Check</button></div>
+        <div class="fb" id="fb"></div>`;
+      const input = document.getElementById("cmd");
+      input.focus();
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          document.getElementById("check").click();
+        }
+      });
+      document.getElementById("check").onclick = () => grade(line);
+    }
+
+    function grade(line) {
+      if (locked) return;
+      const input = document.getElementById("cmd");
+      const typed = input.value;
+      if (!typed.trim()) {
+        const fb = document.getElementById("fb");
+        fb.className = "fb no";
+        fb.textContent = "Type the line first.";
+        return;
+      }
+      locked = true;
+      input.disabled = true;
+      const ok = accepted(typed, line.accept);
+      const fb = document.getElementById("fb");
+      fb.className = "fb " + (ok ? "ok" : "no");
+      fb.textContent = ok ? "Correct." : "Not quite.";
+      if (ok) correct++;
+      else {
+        missed.push(line);
+        const box = document.createElement("div");
+        fb.after(box);
+        box.innerHTML = `<p class="answer-line">Right line: <code class="k">${esc(line.prompt)}</code> <code class="k">${esc(line.answer)}</code></p>
+          <p class="why-h">Why</p>
+          <div class="explain"><p>${esc(line.why)}</p></div>`;
+      }
+      scoreline.textContent = "Score " + correct;
+      const actions = panel.querySelector(".actions");
+      const next = document.createElement("button");
+      next.className = "btn";
+      next.type = "button";
+      next.textContent = i + 1 === deck.length ? "See results" : "Next";
+      actions.replaceChildren(next);
+      next.focus();
+      next.onclick = () => { i++; render(); };
+    }
+
+    function results() {
+      prog.style.width = "100%";
+      count.textContent = "Part complete";
+      scoreline.textContent = "";
+      const pct = Math.round((correct / deck.length) * 100);
+      const review = missed.length
+        ? `<ul class="miss">${missed.map((line) => `<li><b>${esc(line.cue)}</b><br>Right line: <code class="k">${esc(line.prompt)}</code> <code class="k">${esc(line.answer)}</code><br>${esc(line.why)}</li>`).join("")}</ul>`
+        : "";
+      const nextLink = nextPart
+        ? `<a class="btn" href="drill.html?part=${nextPart.id}">Next: ${esc(nextPart.title)}</a>`
+        : "";
+      panel.innerHTML = `
+        <p class="q">You scored</p>
+        <div class="score">${correct} / ${deck.length}</div>
+        <p class="sub" style="margin:0">${pct}% · ${missed.length ? missed.length + " to review" : "Clean round."}</p>
+        ${review}
+        <div class="actions">
+          ${nextLink}
+          <button class="btn${nextPart ? " ghost" : ""}" id="again" type="button">Play again</button>
+          ${missed.length ? `<button class="btn ghost" id="missed" type="button">Replay missed only</button>` : ""}
+          <a class="btn ghost" href="index.html">All parts</a>
+        </div>`;
+      document.getElementById("again").onclick = () => start(part.lines);
+      const missBtn = document.getElementById("missed");
+      if (missBtn) missBtn.onclick = () => start(missed);
+    }
+
+    start(part.lines);
+    }
+  </script>
+</body>
+</html>

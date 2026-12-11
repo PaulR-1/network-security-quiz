@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IT2626L finals</title>
+  <link rel="stylesheet" href="../theme.css" />
+</head>
+<body>
+  <div class="wrap">
+    <a class="exit" href="../index.html">All reviewers</a>
+    <h1>IT2626L finals</h1>
+    <p class="sub">HQ and BR1, in the order you type them. Pick one part and type each line at the prompt. Extra spaces are fine. A miss shows the line, then why. The full run plays every part straight through.</p>
+    <div class="dir" id="dir"></div>
+  </div>
+  <script src="bank.js"></script>
+  <script>
+    const dir = document.getElementById("dir");
+    const cards = window.IT2626L.PARTS.map((part) => {
+      const n = part.lines.length;
+      return `<a class="mod" href="drill.html?part=${part.id}">
+        <div class="n">${part.n} · ${n} LINES</div>
+        <h2>${part.title}</h2>
+        <p>${part.blurb}</p>
+      </a>`;
+    }).join("");
+    const total = window.IT2626L.PARTS.reduce((sum, part) => sum + part.lines.length, 0);
+    dir.innerHTML = cards + `<a class="mod" href="drill.html?part=all">
+      <div class="n">FULL RUN · ${total} LINES</div>
+      <h2>The whole sequence</h2>
+      <p>From BR2 onto HQ, through the save, then onto BR1 and its save. Same order as the exam.</p>
+    </a>`;
+  </script>
+</body>
+</html>
